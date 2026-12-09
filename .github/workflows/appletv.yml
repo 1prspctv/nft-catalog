@@ -80,12 +80,14 @@ jobs:
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID")
           # Build numbers have to go up with each upload.
           BUILD=$(( 100 + GITHUB_RUN_NUMBER ))
+          # Archive unsigned: a signed archive would need a development profile, which needs a
+          # registered device. The export step signs it for the App Store with a cloud certificate.
           xcodebuild archive -project Slideshow.xcodeproj -scheme Slideshow \
             -destination 'generic/platform=tvOS' -configuration Release \
             -archivePath "$RUNNER_TEMP/Slideshow.xcarchive" \
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
             PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" CURRENT_PROJECT_VERSION="$BUILD" \
-            "${AUTH[@]}" 2>&1 | tail -60
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tail -60
           /usr/libexec/PlistBuddy -c "Add :method string app-store-connect" \
             -c "Add :destination string upload" -c "Add :teamID string $TEAM_ID" \
             -c "Add :signingStyle string automatic" -c "Add :manageAppVersionAndBuildNumber bool false" \
