@@ -8,6 +8,7 @@ struct Show: Identifiable {
 
 struct HomeView: View {
     @EnvironmentObject var store: CatalogStore
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("secondsPerImage") private var secondsPerImage = 15.0
     @AppStorage("shuffle") private var shuffle = false
     @AppStorage("showTitles") private var showTitles = true
@@ -41,6 +42,7 @@ struct HomeView: View {
                             .focused($focus, equals: .number)
                         Button { showSettings = true } label: { Label("Settings", systemImage: "gearshape") }
                     }
+                    .focusSection()
                     .defaultFocus($focus, .play)
                     // On a first launch the play buttons wait for the collection; move to Play once it's there.
                     .onChange(of: store.pieces.isEmpty) { _, empty in
@@ -60,6 +62,10 @@ struct HomeView: View {
                 Text("The number is shown in the catalog after you send a set to Apple TV.")
             }
             .task { await demoIfAsked() }
+            // Pick up sets saved in the catalog while the app sat in the background.
+            .onChange(of: scenePhase) { old, phase in
+                if phase == .active && old == .background { Task { await store.refreshSets() } }
+            }
             .fullScreenCover(item: $show) { s in
                 SlideshowView(pieces: s.pieces, settings: s.settings, store: store) { show = nil }
                     .ignoresSafeArea()
@@ -82,11 +88,14 @@ struct HomeView: View {
 
     private var setsSection: some View {
         VStack(alignment: .leading, spacing: 24) {
-            HStack {
+            // Refresh sits beside the heading, in its own focus section, so a swipe down from the
+            // top row always reaches it.
+            HStack(spacing: 40) {
                 Text("Sets from the catalog").font(.title2).bold()
-                Spacer()
                 Button { Task { await store.refreshSets() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                Spacer()
             }
+            .focusSection()
             if !store.setsMessage.isEmpty { Text(store.setsMessage).foregroundStyle(.secondary) }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 380, maximum: 420), spacing: 48)], alignment: .leading, spacing: 60) {
                 ForEach(store.sets) { set in
